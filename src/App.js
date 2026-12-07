@@ -28,6 +28,7 @@ import {
   Cell 
 } from 'recharts';
 import './App.css';
+import { api } from './api';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8'];
 
@@ -63,7 +64,7 @@ function App() {
   // Fetch data functions
   const fetchExpenses = async () => {
     try {
-      const response = await fetch('/api/expenses');
+      const response = await api('/api/expenses');
       const data = await response.json();
       setExpenses(data);
     } catch (error) {
@@ -73,7 +74,7 @@ function App() {
 
   const fetchBudgets = async () => {
     try {
-      const response = await fetch('/api/budgets');
+      const response = await api('/api/budgets');
       const data = await response.json();
       setBudgets(data);
     } catch (error) {
@@ -84,8 +85,8 @@ function App() {
   const fetchAnalytics = async () => {
     try {
       const [categoryResponse, monthlyResponse] = await Promise.all([
-        fetch('/api/analytics/categories'),
-        fetch('/api/analytics/monthly')
+        api('/api/analytics/categories'),
+        api('/api/analytics/monthly')
       ]);
       
       const categoryData = await categoryResponse.json();
@@ -110,7 +111,7 @@ function App() {
     setLoading(true);
     
     try {
-      const response = await fetch('/api/expenses', {
+      const response = await api('/api/expenses', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newExpense)
@@ -137,7 +138,7 @@ function App() {
   // Delete expense
   const handleDeleteExpense = async (id) => {
     try {
-      const response = await fetch(`/api/expenses/${id}`, {
+      const response = await api(`/api/expenses/${id}`, {
         method: 'DELETE'
       });
       
@@ -157,7 +158,7 @@ function App() {
     setLoading(true);
     
     try {
-      const response = await fetch('/api/budgets', {
+      const response = await api('/api/budgets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newBudget)
@@ -233,7 +234,7 @@ function App() {
                     <div className="stat-content">
                       <h3 className="stat-number">${totalExpenses.toFixed(2)}</h3>
                       <p className="stat-label">Total Expenses</p>
-                      <p className="stat-sublabel">This month</p>
+                      <p className="stat-sublabel">All recorded expenses</p>
                     </div>
                     <div className="stat-decoration"></div>
                   </div>
@@ -245,7 +246,7 @@ function App() {
                     <div className="stat-content">
                       <h3 className="stat-number">${totalBudget.toFixed(2)}</h3>
                       <p className="stat-label">Total Budget</p>
-                      <p className="stat-sublabel">Monthly limit</p>
+                      <p className="stat-sublabel">Budget limit</p>
                     </div>
                     <div className="stat-decoration"></div>
                   </div>
@@ -268,13 +269,13 @@ function App() {
                   <div className="feature-card">
                     <Zap className="feature-icon" />
                     <h4>Real-time Tracking</h4>
-                    <p>Monitor your spending as it happens with instant updates and notifications.</p>
+                    <p>Monitor your spending as it happens with instant updates.</p>
                   </div>
                   <div className="feature-card">
                     <Shield className="feature-icon" />
                     <div>
                       <h4>Smart Budgeting</h4>
-                      <p>Set intelligent budgets that adapt to your spending patterns and goals.</p>
+                      <p>Set category budgets and track your progress.</p>
                     </div>
                   </div>
                   <div className="feature-card">
@@ -516,6 +517,7 @@ function App() {
 
       <footer className="footer">
         <p>&copy; 2025 BudgetBuddy. All rights reserved.</p>
+        {process.env.REACT_APP_STORAGE_MODE === 'local' && <p>GitHub Pages demo — data is stored in this browser only. Use fictional expenses.</p>}
       </footer>
     </div>
   );
