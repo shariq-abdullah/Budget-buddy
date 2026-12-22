@@ -30,6 +30,11 @@ import {
 import './App.css';
 import { api } from './api';
 
+function localDay() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8'];
 
 function App() {
@@ -38,6 +43,7 @@ function App() {
   const [budgets, setBudgets] = useState([]);
   const [categoryData, setCategoryData] = useState([]);
   const [monthlyData, setMonthlyData] = useState([]);
+  const [errorMessage, setErrorMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
 
@@ -46,7 +52,7 @@ function App() {
     description: '',
     amount: '',
     category: '',
-    date: new Date().toISOString().split('T')[0]
+    date: localDay()
   });
 
   const [newBudget, setNewBudget] = useState({
@@ -65,9 +71,11 @@ function App() {
   const fetchExpenses = async () => {
     try {
       const response = await api('/api/expenses');
+      if (!response.ok) throw new Error('Could not load your records.');
       const data = await response.json();
       setExpenses(data);
     } catch (error) {
+      setErrorMessage(error.message || 'The request failed. Please try again.');
       console.error('Error fetching expenses:', error);
     }
   };
@@ -75,9 +83,11 @@ function App() {
   const fetchBudgets = async () => {
     try {
       const response = await api('/api/budgets');
+      if (!response.ok) throw new Error('Could not load your records.');
       const data = await response.json();
       setBudgets(data);
     } catch (error) {
+      setErrorMessage(error.message || 'The request failed. Please try again.');
       console.error('Error fetching budgets:', error);
     }
   };
@@ -89,12 +99,14 @@ function App() {
         api('/api/analytics/monthly')
       ]);
       
+      if (!categoryResponse.ok || !monthlyResponse.ok) throw new Error('Reports are unavailable.');
       const categoryData = await categoryResponse.json();
       const monthlyData = await monthlyResponse.json();
       
       setCategoryData(categoryData);
       setMonthlyData(monthlyData);
     } catch (error) {
+      setErrorMessage(error.message || 'The request failed. Please try again.');
       console.error('Error fetching analytics:', error);
     }
   };
@@ -108,6 +120,7 @@ function App() {
   // Add expense
   const handleAddExpense = async (e) => {
     e.preventDefault();
+    setErrorMessage('');
     setLoading(true);
     
     try {
@@ -117,18 +130,23 @@ function App() {
         body: JSON.stringify(newExpense)
       });
       
+      if (!response.ok) {
+        const payload = await response.json();
+        throw new Error(payload.error || 'Could not save this change.');
+      }
       if (response.ok) {
         setNewExpense({
           description: '',
           amount: '',
           category: '',
-          date: new Date().toISOString().split('T')[0]
+          date: localDay()
         });
         fetchExpenses();
         fetchBudgets();
         fetchAnalytics();
       }
     } catch (error) {
+      setErrorMessage(error.message || 'The request failed. Please try again.');
       console.error('Error adding expense:', error);
     }
     
@@ -137,17 +155,23 @@ function App() {
 
   // Delete expense
   const handleDeleteExpense = async (id) => {
+    setErrorMessage('');
     try {
       const response = await api(`/api/expenses/${id}`, {
         method: 'DELETE'
       });
       
+      if (!response.ok) {
+        const payload = await response.json();
+        throw new Error(payload.error || 'Could not save this change.');
+      }
       if (response.ok) {
         fetchExpenses();
         fetchBudgets();
         fetchAnalytics();
       }
     } catch (error) {
+      setErrorMessage(error.message || 'The request failed. Please try again.');
       console.error('Error deleting expense:', error);
     }
   };
@@ -155,6 +179,7 @@ function App() {
   // Add budget
   const handleAddBudget = async (e) => {
     e.preventDefault();
+    setErrorMessage('');
     setLoading(true);
     
     try {
@@ -164,11 +189,16 @@ function App() {
         body: JSON.stringify(newBudget)
       });
       
+      if (!response.ok) {
+        const payload = await response.json();
+        throw new Error(payload.error || 'Could not save this change.');
+      }
       if (response.ok) {
         setNewBudget({ category: '', amount: '' });
         fetchBudgets();
       }
     } catch (error) {
+      setErrorMessage(error.message || 'The request failed. Please try again.');
       console.error('Error adding budget:', error);
     }
     
@@ -219,6 +249,7 @@ function App() {
       </header>
 
       <main className="main">
+        {errorMessage && <p role="alert" className="card">{errorMessage}</p>}
         {activeTab === 'home' && (
           <div className="home">
             <div className={`hero ${isVisible ? 'hero-visible' : ''}`}>
@@ -326,7 +357,7 @@ function App() {
                   <div className="form-row">
                     <input
                       type="number"
-                      step="0.01"
+                      step="0.01" min="0.01"
                       placeholder="Amount"
                       value={newExpense.amount}
                       onChange={(e) => setNewExpense({...newExpense, amount: e.target.value})}
@@ -360,9 +391,9 @@ function App() {
               </div>
 
               <div className="card">
-                <h3>Recent Expenses</h3>
+                <h3>All Expenses</h3>
                 <div className="expenses-list">
-                  {expenses.slice(0, 5).map(expense => (
+                  {expenses.map(expense => (
                     <div key={expense.id} className="expense-item">
                       <div className="expense-info">
                         <div className="expense-desc">{expense.description}</div>
@@ -373,9 +404,9 @@ function App() {
                           {expense.date}
                         </div>
                       </div>
-                      <div className="expense-amount">${expense.amount}</div>
+                      <div className="expense-amount">${expense.amount.toFixed(2)}</div>
                       <button 
-                        className="delete-btn"
+                        className="delete-btn" aria-label={`Delete ${expense.description}`}
                         onClick={() => handleDeleteExpense(expense.id)}
                       >
                         <Trash2 size={16} />
@@ -443,7 +474,7 @@ function App() {
           {categoryData.length > 0 ? (
             <ResponsiveContainer width="100%" height={300}>
               <RechartsPieChart>
-                <Tooltip formatter={(value) => `$${value}`} />
+                <Tooltip formatter={(value) => `$${Number(value).toFixed(2)}`} />
                 <Pie
                   data={categoryData}
                   cx="50%"
@@ -489,7 +520,7 @@ function App() {
                   </select>
                   <input
                     type="number"
-                    step="0.01"
+                    step="0.01" min="0.01"
                     placeholder="Budget Amount"
                     value={newBudget.amount}
                     onChange={(e) => setNewBudget({...newBudget, amount: e.target.value})}
